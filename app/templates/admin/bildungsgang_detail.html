@@ -24,10 +24,7 @@
                         <td>{% for g in v.gewichtungen %}{{ g.kategorie.bezeichnung }}: {{ (g.gewicht * 100) | round | int }}%{% if not loop.last %}, {% endif %}{% endfor %}</td>
                         <td class="table-actions">
                             <a href="{{ url_for('admin.vorlage_bearbeiten', vorlage_id=v.id) }}">bearbeiten</a>
-                            <form method="post" action="{{ url_for('admin.vorlage_loeschen', vorlage_id=v.id) }}"
-                                  onsubmit="return confirm('Vorlage „{{ v.label }}“ löschen? Bestehende Klassen bleiben unverändert.');">
-                                <button type="submit" class="action-link">löschen</button>
-                            </form>
+                            <a href="{{ url_for('admin.vorlage_loeschen', vorlage_id=v.id) }}">löschen</a>
                         </td>
                     </tr>
                 {% endfor %}
@@ -39,10 +36,7 @@
 
     <p style="margin-top:2rem">
         {% if not bg.klassen %}
-            <form method="post" action="{{ url_for('admin.bildungsgang_loeschen', bildungsgang_id=bg.id) }}"
-                  class="inline-form" onsubmit="return confirm('Bildungsgang „{{ bg.bezeichnung }}“ mit Katalog löschen?');">
-                <button type="submit" class="action-link">Bildungsgang löschen</button>
-            </form>
+            <a href="{{ url_for('admin.bildungsgang_loeschen', bildungsgang_id=bg.id) }}">Bildungsgang löschen</a>
         {% else %}
             <span class="hinweis">{{ bg.klassen | length }} Klasse(n) nutzen diesen Bildungsgang – löschen nicht möglich.</span>
         {% endif %}

@@ -37,6 +37,8 @@
                     <a class="button button--secondary" href="{{ url_for('schueler.liste', klasse_id=gewaehlte.id) }}">SuS</a>
                     <a class="button button--secondary" href="{{ url_for('gruppen.liste', klasse_id=gewaehlte.id) }}">Gruppen</a>
                     <a class="button button--secondary" href="{{ url_for('dienste.liste', klasse_id=gewaehlte.id) }}">Klassendienste</a>
+                    <a class="button button--secondary" href="{{ url_for('feedback.liste', klasse_id=gewaehlte.id) }}">Feedback</a>
+                    <a class="button button--secondary" href="{{ url_for('export.konferenz', klasse_id=gewaehlte.id) }}" title="Alle SuS × Lernfelder für die Zeugniskonferenz – Druck/PDF oder CSV">Konferenzliste</a>
                     <a class="button" href="{{ url_for('lernfelder.neu', klasse_id=gewaehlte.id) }}">+ Lernfeld anlegen</a>
                 </div>
             </div>
@@ -64,11 +66,7 @@
                                 <td class="table-actions">
                                     <a class="button button--small" href="{{ url_for('lernfelder.uebersicht', klasse_id=gewaehlte.id, lernfeld_id=lernfeld.id) }}">Notenübersicht</a>
                                     <a href="{{ url_for('lernfelder.bearbeiten', klasse_id=gewaehlte.id, lernfeld_id=lernfeld.id) }}">bearbeiten</a>
-                                    <form method="post"
-                                          action="{{ url_for('lernfelder.loeschen', klasse_id=gewaehlte.id, lernfeld_id=lernfeld.id) }}"
-                                          onsubmit="return confirm('Lernfeld „{{ lernfeld.label }}“ und alle {{ anzahl_noten[lernfeld.id] }} zugehörigen Noteneinträge wirklich löschen?');">
-                                        <button type="submit" class="action-link">löschen</button>
-                                    </form>
+                                    <a href="{{ url_for('lernfelder.loeschen', klasse_id=gewaehlte.id, lernfeld_id=lernfeld.id) }}">löschen</a>
                                 </td>
                             </tr>
                         {% endfor %}

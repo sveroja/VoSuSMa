@@ -8,6 +8,7 @@ instance/
 LessonStudentList*
 /import/
 /beispieldaten/
+/beispieldateien/
 
 # DB-Dateien und Backup-Snapshots grundsaetzlich ueberall ignorieren
 *.sqlite3

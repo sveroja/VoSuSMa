@@ -1,0 +1,15 @@
+{# Gemeinsamer Fuss der Export-Formulare: Anlass + Ausgabeformat #}
+<div class="form__field">
+    <label for="anlass">Überschrift <small>(optional, z.B. „Zeugniskonferenz 1. Halbjahr“)</small></label>
+    <input type="text" id="anlass" name="anlass" maxlength="120"
+           value="{{ vorher.get('anlass', [''])[0] if vorher else '' }}">
+</div>
+{% if auswahl is defined %}
+    <label class="checkbox-label">
+        <input type="checkbox" name="nummern" value="1" {% if vorher and '1' in vorher.get('nummern', []) %}checked{% endif %}> Zeilen nummerieren
+    </label>
+{% endif %}
+<div class="form__actions">
+    <button type="submit" name="format" value="druck">Druckansicht / PDF</button>
+    <button type="submit" name="format" value="csv" class="button--secondary">CSV herunterladen</button>
+</div>

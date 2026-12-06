@@ -22,13 +22,23 @@
                 </option>
             {% endfor %}
         </select>
+        <label for="betrieb_id">Betrieb</label>
+        <select name="betrieb_id" id="betrieb_id" onchange="this.form.submit()">
+            <option value="">Alle Betriebe</option>
+            <option value="0" {% if gewaehlter_betrieb_id == 0 %}selected{% endif %}>– ohne Betrieb –</option>
+            {% for b in betriebe %}
+                <option value="{{ b.id }}" {% if b.id == gewaehlter_betrieb_id %}selected{% endif %}>
+                    {{ b.name }}{% if not b.aktiv %} (inaktiv){% endif %}
+                </option>
+            {% endfor %}
+        </select>
         <label class="filter-form__check">
             <input type="checkbox" name="archiv" value="1" {% if archiv %}checked{% endif %} onchange="this.form.submit()">
             archivierte Klassen
         </label>
     </form>
 
-    {% set mailwahl = gewaehlte_klasse_id and schueler_liste %}
+    {% set mailwahl = (gewaehlte_klasse_id or gewaehlter_betrieb_id) and schueler_liste %}
     {% if mailwahl %}
         <div class="table-actions mail-aktionen">
             <button type="button" class="button button--secondary" id="mail-sus" onclick="mailOeffnen('sus')"
@@ -43,6 +53,7 @@
         <p class="hinweis" id="mail-hinweis" hidden>Sehr viele Adressen – falls sich das Mailprogramm nicht öffnet: „kopieren“ und ins BCC einfügen.</p>
     {% endif %}
     {% if schueler_liste %}
+        {% if gewaehlter_betrieb_id is not none %}<p class="hinweis">{{ schueler_liste|length }} SuS im Filter.</p>{% endif %}
         <div class="matrix-wrap">
             <table>
                 <thead>

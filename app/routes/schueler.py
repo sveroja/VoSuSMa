@@ -38,6 +38,8 @@ def _schon_in_klasse(nachname, vorname, klasse_id):
 @bp.route("/")
 def liste():
     klasse_id = request.args.get("klasse_id", type=int)
+    # betrieb_id: 0 = "ohne Betrieb", None = kein Filter (Issue #3)
+    betrieb_id = request.args.get("betrieb_id", type=int)
     gewaehlte = Klasse.query.get(klasse_id) if klasse_id else None
     # archivierte Klassen nur auf Wunsch (oder wenn direkt eine angesteuert wird)
     archiv = request.args.get("archiv") == "1" or (gewaehlte is not None and not gewaehlte.aktiv)
@@ -47,6 +49,10 @@ def liste():
         query = query.filter(SchuelerKlasse.klasse_id == klasse_id)
     elif not archiv:
         query = query.join(Klasse, SchuelerKlasse.klasse_id == Klasse.id).filter(Klasse.aktiv.is_(True))
+    if betrieb_id == 0:
+        query = query.filter(Schueler.betrieb_id.is_(None))
+    elif betrieb_id:
+        query = query.filter(Schueler.betrieb_id == betrieb_id)
     schueler_liste = query.distinct().order_by(Schueler.nachname, Schueler.vorname).all()
 
     klassen_query = Klasse.query
@@ -59,6 +65,8 @@ def liste():
         schueler_liste=[(s, _aktuelle_klasse(s)) for s in schueler_liste],
         klassen=klassen,
         gewaehlte_klasse_id=klasse_id,
+        betriebe=Betrieb.query.order_by(Betrieb.name).all(),
+        gewaehlter_betrieb_id=betrieb_id,
         archiv=archiv,
     )
 

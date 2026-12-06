@@ -27,6 +27,9 @@ from app.lernfeld_service import lernfelder_aus_vorlagen
 from app.models import (
     Betrieb,
     Bildungsgang,
+    Feedback,
+    FeedbackDatei,
+    FeedbackKarte,
     Gruppe,
     Klasse,
     Lernfeld,
@@ -105,6 +108,9 @@ def _get_or_create_kategorien():
 
 def _raeume_fake_daten_auf():
     """Vorherige Seed-Laeufe entfernen, damit das Skript wiederholt laufen kann."""
+    FeedbackKarte.query.delete()
+    FeedbackDatei.query.delete()
+    Feedback.query.delete()
     Zeugnisnote.query.delete()
     Notenereintrag.query.delete()
     NotenkategorieGewichtung.query.delete()
@@ -194,8 +200,42 @@ def _betriebe_anlegen(anzahl=12):
         )
         db.session.add(betrieb)
         betriebe.append(betrieb)
+    # Eine absichtliche Dublette (andere Rechtsform/Schreibweise) - zum Ausprobieren
+    # von "Mögliche Dubletten" / "Zusammenführen" unter /admin/betriebe.
+    stamm = betriebe[0].name.split(" ")[0].rstrip(",")
+    dublette = Betrieb(name=f"{stamm} GmbH & Co. KG", email=f"info@{fake.domain_name()}")
+    if dublette.name != betriebe[0].name:
+        betriebe[0].name = f"{stamm} GmbH"
+        db.session.add(dublette)
+        betriebe.append(dublette)
     db.session.flush()
     return betriebe
+
+
+_FEEDBACK_KARTEN = [
+    "Die Gruppenarbeit hat Spaß gemacht",
+    "Mehr Zeit für die Übungsaufgaben",
+    "Erklärungen an der Tafel waren verständlich",
+    "Gruppenarbeit war zu laut",
+    "Mehr Praxisbeispiele aus dem Betrieb",
+    "Die Übungsaufgaben waren hilfreich",
+    "Mehr Zeit für die Übungsaufgaben",
+    "Tempo war manchmal zu schnell",
+    "Gute Vorbereitung auf die Klassenarbeit",
+    "Praxisbeispiele aus dem Betrieb waren gut",
+]
+
+
+def _feedback_anlegen(klasse):
+    fb = Feedback(klasse_id=klasse.id, titel="Feedback Lernsituation 1",
+                  datum=date.today() - timedelta(days=14),
+                  notiz="Kartenabfrage am Ende der Lernsituation (Fake-Daten).")
+    for i, text in enumerate(random.sample(_FEEDBACK_KARTEN, k=8), 1):
+        fb.karten.append(FeedbackKarte(
+            nr=i, text=text, anzahl=random.choice([1, 1, 1, 2, 3]),
+            farbe=random.choice(["gruen", "gruen", "rot", "gelb"]),
+        ))
+    db.session.add(fb)
 
 
 def seed():
@@ -218,6 +258,7 @@ def seed():
         vorlagen = vorlagen[: len(vorlagen) - random.randint(0, 1)]
         lernfelder_aus_vorlagen(klasse, vorlagen)
         db.session.flush()
+        _feedback_anlegen(klasse)
 
         for lernfeld in klasse.lernfelder:
             _TERMINE_JE_LERNFELD[lernfeld.id] = _termine_fuer_lernfeld()

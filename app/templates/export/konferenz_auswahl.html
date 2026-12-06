@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Konferenzliste – {{ klasse.bezeichnung }} – VoSuSMa{% endblock %}
+{% block content %}
+    <div class="page-header">
+        <h1>Konferenzliste</h1>
+        <a class="button button--secondary" href="{{ url_for('klassen.liste', klasse_id=klasse.id) }}">← Lernfelder</a>
+    </div>
+    <p class="subtitle">{{ klasse.bezeichnung }} – alle SuS × Lernfelder auf einem Blatt</p>
+
+    {% if not lernfelder %}
+        <p class="empty-state">Diese Klasse hat noch keine Lernfelder.</p>
+    {% else %}
+    <form method="get" class="form export-form">
+        <fieldset class="form__fieldset">
+            <legend>Lernfelder</legend>
+            <div class="table-actions" style="margin-bottom:.5rem">
+                <button type="button" class="action-link" onclick="alleHaken('lernfeld', true)">alle</button>
+                <button type="button" class="action-link" onclick="alleHaken('lernfeld', false)">keine</button>
+            </div>
+            <div class="export-haken">
+                {% for lf in lernfelder %}
+                    {% set an = true if vorher is none else (lf.id|string) in vorher.get('lernfeld', []) %}
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="lernfeld" value="{{ lf.id }}" {% if an %}checked{% endif %}> {{ lf.label }}
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        <fieldset class="form__fieldset">
+            <legend>Werte je Lernfeld</legend>
+            <div class="export-haken">
+                {% for key, label, standard in werte %}
+                    {% set an = standard if vorher is none else key in vorher.get('wert', []) %}
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="wert" value="{{ key }}" {% if an %}checked{% endif %}>
+                        {{ {'berechnet': 'Gesamt berechnet', 'hj1': 'Zeugnis HJ1', 'hj2': 'Zeugnis HJ2'}[key] }}
+                    </label>
+                {% endfor %}
+                {% set an = true if vorher is none else '1' in vorher.get('defizite', []) %}
+                <label class="checkbox-label" title="Anzahl Lernfelder mit Note ab {{ defizit_ab }} – maßgeblich ist HJ2, sonst HJ1, sonst die berechnete Note">
+                    <input type="checkbox" name="defizite" value="1" {% if an %}checked{% endif %}> Spalte „Defizite“ (Note ab {{ defizit_ab }})
+                </label>
+            </div>
+        </fieldset>
+        {% include "export/_optionen.html" %}
+    </form>
+    <script>
+        function alleHaken(name, an) {
+            document.querySelectorAll('input[name="' + name + '"]').forEach(function (cb) { cb.checked = an; });
+        }
+    </script>
+    {% endif %}
+{% endblock %}

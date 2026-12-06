@@ -303,11 +303,13 @@ def parse_klausur_liste(rohdaten: bytes) -> tuple[list[dict], list[str], float |
                 max_punkte = float(m.group(1).replace(",", "."))
                 break
 
-    if idx["nachname"] is None or idx["vorname"] is None or idx["wert"] is None:
+    # Vorname ist optional - die Zuordnung laeuft ueber den Nachnamen (Issue #4:
+    # SuS tragen im LMS oft einen anderen Vornamen/Rufnamen ein).
+    if idx["nachname"] is None or idx["wert"] is None:
         return [], [
-            "Spalten 'Nachname', 'Vorname' und 'Punkte' (bzw. 'Note'/'Wert' oder "
-            "Moodle 'Bewertung/100') nicht gefunden – bitte eine Kopfzeile mit "
-            "diesen Spalten verwenden."
+            "Spalten 'Nachname' und 'Punkte' (bzw. 'Note'/'Wert' oder Moodle "
+            "'Bewertung/100') nicht gefunden – bitte eine Kopfzeile mit diesen "
+            "Spalten verwenden."
         ], None
 
     def wert(felder, feld):
@@ -327,8 +329,8 @@ def parse_klausur_liste(rohdaten: bytes) -> tuple[list[dict], list[str], float |
             continue
 
         fehler = []
-        if not nachname or not vorname:
-            fehler.append("Nach- oder Vorname fehlt")
+        if not nachname:
+            fehler.append("Nachname fehlt")
 
         zeilen.append({
             "nachname": nachname,

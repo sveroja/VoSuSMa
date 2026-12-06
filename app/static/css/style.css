@@ -1026,3 +1026,212 @@ td.zeugnis-doku {
 .zeugnis-bemerkung {
     white-space: pre-line;
 }
+
+/* ---- Export / Konferenzliste (Issue #5) ---- */
+.export-haken {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0 1rem;
+}
+
+.export-haken .checkbox-label {
+    margin-bottom: 0.4rem;
+}
+
+.druck-untertitel {
+    color: var(--color-muted);
+    margin: 0 0 0.8rem;
+}
+
+.druck-legende {
+    margin-top: 0.6rem;
+    font-size: 0.8rem;
+    color: var(--color-muted);
+}
+
+.export-tabelle {
+    border-collapse: collapse;
+}
+
+.export-tabelle th,
+.export-tabelle td {
+    border: 1px solid var(--color-border);
+    text-align: center;
+}
+
+.export-tabelle td.zelle-text {
+    text-align: left;
+}
+
+.export-tabelle td.zeugnis {
+    font-weight: 600;
+}
+
+/* Betriebe: Dubletten-Hinweis */
+.dubletten-hinweis {
+    padding: 0.8rem 1rem;
+    margin-bottom: 1rem;
+    border-left: 4px solid var(--color-accent, #188291);
+}
+
+.dubletten-hinweis ul {
+    margin: 0.4rem 0 0;
+}
+
+@media print {
+    /* Notenfarben auch auf Papier/PDF erhalten */
+    .export-tabelle td {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .export-tabelle th,
+    .export-tabelle td {
+        border: 1px solid #999;
+        padding: 0.15rem 0.35rem;
+        font-size: 0.8rem;
+    }
+
+    .export-tabelle thead {
+        display: table-header-group; /* Kopfzeile auf jeder Seite */
+    }
+
+    .export-tabelle tr {
+        break-inside: avoid;
+    }
+}
+
+/* ---- Feedback pro Klasse (Issue #1) ---- */
+.feedback-notiz {
+    white-space: pre-wrap;
+}
+
+.feedback-fotos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.feedback-fotos figure {
+    margin: 0;
+    padding: 0.5rem;
+}
+
+.feedback-fotos img {
+    width: 100%;
+    height: 14rem;
+    object-fit: cover;
+    border-radius: calc(var(--radius) - 4px);
+    display: block;
+}
+
+.feedback-fotos figcaption {
+    font-size: 0.8rem;
+    color: var(--color-muted);
+    margin-top: 0.4rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.feedback-auswertung {
+    display: grid;
+    grid-template-columns: minmax(16rem, 1fr) 2fr;
+    gap: 1rem;
+    align-items: start;
+}
+
+.wortbalken {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.wortbalken li {
+    display: grid;
+    grid-template-columns: 8rem 1fr 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    margin-bottom: 0.25rem;
+}
+
+.wortbalken__wort {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wortbalken__balken {
+    height: 0.7rem;
+    background: var(--color-accent);
+    border-radius: 3px;
+    min-width: 3px;
+}
+
+.wortbalken__zahl {
+    text-align: right;
+    color: var(--color-muted);
+}
+
+.feedback-karten {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.6rem;
+}
+
+.feedback-karten li {
+    padding: 0.6rem 0.8rem;
+    background: #fffbe6;
+    position: relative;
+}
+
+.karten-filter {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+}
+
+.karten-filter input {
+    flex: 1;
+}
+
+.karte__anzahl {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-muted);
+}
+
+/* oncoo-Kartenfarben (Karten in hell, Balken kräftiger) */
+.feedback-karten li.karte--gelb { background: #fff6bf; }
+.feedback-karten li.karte--rosa { background: #fde2ef; }
+.feedback-karten li.karte--blau { background: #dcebff; }
+.feedback-karten li.karte--gruen { background: #ddf5e1; }
+.feedback-karten li.karte--rot { background: #fddede; }
+.feedback-karten li.karte--weiss { background: #fff; }
+.feedback-karten li.karte--orange { background: #ffe6cc; }
+.feedback-karten li.karte--lila { background: #ece1fb; }
+.feedback-karten li.karte--grau { background: #eceef1; }
+
+.wortbalken__balken.karte--gelb { background: #e6c200; }
+.wortbalken__balken.karte--rosa { background: #e57fb0; }
+.wortbalken__balken.karte--blau { background: #4a8fe0; }
+.wortbalken__balken.karte--gruen { background: #3fa35a; }
+.wortbalken__balken.karte--rot { background: #d64545; }
+.wortbalken__balken.karte--weiss { background: #fff; box-shadow: inset 0 0 0 1px var(--color-border); }
+.wortbalken__balken.karte--orange { background: #f08c2a; }
+.wortbalken__balken.karte--lila { background: #8a5cd6; }
+.wortbalken__balken.karte--grau { background: #98a2b3; }
+
+@media (max-width: 800px) {
+    .feedback-auswertung {
+        grid-template-columns: 1fr;
+    }
+}

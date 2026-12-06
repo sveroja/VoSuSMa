@@ -3,6 +3,7 @@ from datetime import date
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from app import kalender
+from app.betrieb_service import dubletten_gruppen, name_schluessel, zusammenfuehren
 from app.extensions import db
 from app.ferien_import import parse_ics_ferien
 from app.gewichtung import gewichte_aus_formular
@@ -121,7 +122,7 @@ def bildungsgang_bearbeiten(bildungsgang_id):
     return redirect(url_for("admin.bildungsgang_detail", bildungsgang_id=bg.id))
 
 
-@bp.route("/bildungsgaenge/<int:bildungsgang_id>/loeschen", methods=["POST"])
+@bp.route("/bildungsgaenge/<int:bildungsgang_id>/loeschen", methods=["GET", "POST"])
 def bildungsgang_loeschen(bildungsgang_id):
     bg = Bildungsgang.query.get_or_404(bildungsgang_id)
     if bg.klassen:
@@ -130,6 +131,20 @@ def bildungsgang_loeschen(bildungsgang_id):
             "nutzen ihn noch.",
             "error",
         )
+        return redirect(url_for("admin.bildungsgang_detail", bildungsgang_id=bg.id))
+    if request.method != "POST":
+        return render_template(
+            "admin/loeschen.html",
+            titel="Bildungsgang löschen",
+            warnung=f"Der Bildungsgang '{bg.bezeichnung}' wird mit seinem Katalog "
+                    f"({len(bg.lernfeldvorlagen)} Lernfeldvorlagen) gelöscht.",
+            wort=bg.bezeichnung,
+            action=url_for("admin.bildungsgang_loeschen", bildungsgang_id=bg.id),
+            abbrechen_url=url_for("admin.bildungsgang_detail", bildungsgang_id=bg.id),
+            knopf_text="Bildungsgang endgültig löschen",
+        )
+    if request.form.get("bestaetigung", "").strip() != bg.bezeichnung:
+        flash("Bestätigung stimmte nicht – nichts gelöscht.", "error")
         return redirect(url_for("admin.bildungsgang_detail", bildungsgang_id=bg.id))
     db.session.delete(bg)
     db.session.commit()
@@ -243,11 +258,25 @@ def vorlage_bearbeiten(vorlage_id):
     return redirect(url_for("admin.bildungsgang_detail", bildungsgang_id=bg.id))
 
 
-@bp.route("/vorlagen/<int:vorlage_id>/loeschen", methods=["POST"])
+@bp.route("/vorlagen/<int:vorlage_id>/loeschen", methods=["GET", "POST"])
 def vorlage_loeschen(vorlage_id):
     vorlage = Lernfeldvorlage.query.get_or_404(vorlage_id)
     bg_id = vorlage.bildungsgang_id
     label = vorlage.label
+    if request.method != "POST":
+        return render_template(
+            "admin/loeschen.html",
+            titel="Lernfeldvorlage löschen",
+            warnung=f"Die Vorlage '{label}' wird aus dem Katalog gelöscht. "
+                    "Bestehende Klassen behalten ihre Lernfelder.",
+            wort=vorlage.name,
+            action=url_for("admin.vorlage_loeschen", vorlage_id=vorlage.id),
+            abbrechen_url=url_for("admin.bildungsgang_detail", bildungsgang_id=bg_id),
+            knopf_text="Vorlage endgültig löschen",
+        )
+    if request.form.get("bestaetigung", "").strip() != vorlage.name:
+        flash("Bestätigung stimmte nicht – nichts gelöscht.", "error")
+        return redirect(url_for("admin.bildungsgang_detail", bildungsgang_id=bg_id))
     db.session.delete(vorlage)
     db.session.commit()
     flash(f"Vorlage '{label}' gelöscht. Bestehende Klassen bleiben unverändert.", "success")
@@ -280,7 +309,9 @@ def _betrieb_form_lesen(betrieb=None):
 @bp.route("/betriebe")
 def betrieb_liste():
     betriebe = Betrieb.query.order_by(Betrieb.name).all()
-    return render_template("admin/betrieb_liste.html", betriebe=betriebe)
+    return render_template(
+        "admin/betrieb_liste.html", betriebe=betriebe, dubletten=dubletten_gruppen(betriebe),
+    )
 
 
 @bp.route("/betriebe/neu", methods=["GET", "POST"])
@@ -324,9 +355,21 @@ def betrieb_import():
             flash(w, "error")
         return render_template("admin/betrieb_import.html"), 400
 
-    vorhandene = {b.name.lower() for b in Betrieb.query.all()}
+    # Dubletten-Erkennung (Issue #2): exakt gleicher Name -> "vorhanden",
+    # gleicher Vergleichsschluessel (Rechtsform/Schreibweise egal) -> "aehnlich".
+    # Vorhandene werden nur auf Nachfrage (Aktion je Zeile) ersetzt.
+    alle = Betrieb.query.all()
+    exakt = {b.name.casefold(): b for b in alle}
+    je_schluessel = {}
+    for b in alle:
+        je_schluessel.setdefault(name_schluessel(b.name), []).append(b)
     for z in zeilen:
-        z["status"] = "vorhanden" if z["name"].lower() in vorhandene else "neu"
+        treffer = exakt.get(z["name"].casefold())
+        if treffer:
+            z["status"], z["treffer"] = "vorhanden", [treffer]
+        else:
+            z["treffer"] = je_schluessel.get(name_schluessel(z["name"]), [])
+            z["status"] = "aehnlich" if z["treffer"] else "neu"
 
     for w in warnungen:
         flash(w, "error")
@@ -353,15 +396,34 @@ def _betriebe_wieder_text(zeilen: list[dict]) -> str:
 def betrieb_import_anlegen():
     text = request.form.get("csv_text", "")
 
-    angelegt = uebersprungen = 0
-    for roh in text.split("\n")[1:]:  # erste Zeile ist der Kopf aus _betriebe_wieder_text
+    angelegt = aktualisiert = uebersprungen = 0
+    # erste Zeile ist der Kopf aus _betriebe_wieder_text; Zeilenindex i passt
+    # zu den Feldern aktion_<i> aus der Vorschau.
+    for i, roh in enumerate(text.split("\n")[1:]):
         if not roh.strip():
             continue
         teile = (roh.split("\t") + [""] * 4)[:4]
         name, ansprechpartner, email, telefon = (t.strip() for t in teile)
         if not name:
             continue
-        if Betrieb.query.filter(db.func.lower(Betrieb.name) == name.lower()).first():
+        aktion = request.form.get(f"aktion_{i}", "anlegen")
+
+        if aktion.startswith("ersetzen:") and aktion[9:].isdigit():
+            ziel = db.session.get(Betrieb, int(aktion[9:]))
+            if ziel is None:
+                uebersprungen += 1
+                continue
+            # "Ersetzen" = Kontaktdaten aus der Datei übernehmen; leere Felder
+            # der Datei löschen nichts. Name + SuS-Zuordnungen bleiben.
+            for feld, wert in (("ansprechpartner", ansprechpartner), ("email", email), ("telefon", telefon)):
+                if wert:
+                    setattr(ziel, feld, wert)
+            aktualisiert += 1
+            continue
+
+        if aktion != "anlegen" or Betrieb.query.filter(
+            db.func.lower(Betrieb.name) == name.lower()
+        ).first():
             uebersprungen += 1
             continue
         db.session.add(Betrieb(
@@ -370,12 +432,49 @@ def betrieb_import_anlegen():
             email=email or None,
             telefon=telefon or None,
         ))
+        db.session.flush()
         angelegt += 1
 
     db.session.commit()
+    meldung = [f"{angelegt} Betrieb(e) angelegt"]
+    if aktualisiert:
+        meldung.append(f"{aktualisiert} vorhandene ersetzt/aktualisiert")
+    if uebersprungen:
+        meldung.append(f"{uebersprungen} übersprungen")
+    flash(", ".join(meldung) + ".", "success")
+    return redirect(url_for("admin.betrieb_liste"))
+
+
+@bp.route("/betriebe/zusammenfuehren", methods=["GET", "POST"])
+def betrieb_zusammenfuehren():
+    """Mehrere Betriebe (Dubletten) zu einem verschmelzen: alle SuS hängen
+    danach am Ziel-Betrieb, die übrigen werden gelöscht (Issue #2)."""
+    ids = sorted({int(i) for i in request.values.getlist("ids") if i.isdigit()})
+    betriebe = Betrieb.query.filter(Betrieb.id.in_(ids)).order_by(Betrieb.name).all() if ids else []
+    if len(betriebe) < 2:
+        flash("Bitte mindestens zwei Betriebe zum Zusammenführen anhaken.", "error")
+        return redirect(url_for("admin.betrieb_liste"))
+
+    if request.method != "POST":
+        # Vorschlag für das Ziel: der Betrieb mit den meisten SuS
+        vorschlag = max(betriebe, key=lambda b: (b.anzahl_schueler, -b.id))
+        return render_template(
+            "admin/betrieb_zusammenfuehren.html", betriebe=betriebe, vorschlag=vorschlag,
+        )
+
+    ziel_roh = request.form.get("ziel_id", "")
+    ziel = next((b for b in betriebe if str(b.id) == ziel_roh), None)
+    if ziel is None:
+        flash("Bitte den Betrieb wählen, der bestehen bleibt.", "error")
+        return redirect(url_for("admin.betrieb_zusammenfuehren", ids=ids))
+
+    quellen = [b for b in betriebe if b.id != ziel.id]
+    namen = ", ".join(b.name for b in quellen)
+    ziel_name = ziel.name
+    umgehaengt = zusammenfuehren(ziel, quellen)
+    db.session.commit()
     flash(
-        f"{angelegt} Betrieb(e) importiert"
-        + (f", {uebersprungen} übersprungen (schon vorhanden)" if uebersprungen else "") + ".",
+        f"Zusammengeführt in '{ziel_name}': {namen} entfernt, {umgehaengt} SuS umgehängt.",
         "success",
     )
     return redirect(url_for("admin.betrieb_liste"))

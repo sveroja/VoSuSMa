@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% from "_partials/loesch_bestaetigung.html" import loesch_bestaetigung %}
+{% block title %}{{ titel }} – VoSuSMa{% endblock %}
+{% block content %}
+    {{ loesch_bestaetigung(titel=titel, warnung=warnung, wort=wort, action=action,
+                           abbrechen_url=abbrechen_url, knopf_text=knopf_text) }}
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Export – {{ lernfeld.label }} – {{ klasse.bezeichnung }} – VoSuSMa{% endblock %}
+{% block content %}
+    <div class="page-header">
+        <h1>Notenübersicht exportieren</h1>
+        <a class="button button--secondary" href="{{ url_for('lernfelder.uebersicht', klasse_id=klasse.id, lernfeld_id=lernfeld.id) }}">← Notenübersicht</a>
+    </div>
+    <p class="subtitle">{{ klasse.bezeichnung }} – {{ lernfeld.label }}</p>
+
+    <form method="get" class="form export-form">
+        <fieldset class="form__fieldset">
+            <legend>Spalten <small>(Nachname/Vorname sind immer dabei)</small></legend>
+            <div class="table-actions" style="margin-bottom:.5rem">
+                <button type="button" class="action-link" onclick="alleHaken(true)">alle</button>
+                <button type="button" class="action-link" onclick="alleHaken(false)">keine</button>
+            </div>
+            <div class="export-haken">
+                {% for key, titel, standard in auswahl %}
+                    {% set an = standard if vorher is none else key in vorher.get('spalte', []) %}
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="spalte" value="{{ key }}" {% if an %}checked{% endif %}> {{ titel }}
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        {% include "export/_optionen.html" %}
+    </form>
+    <script>
+        function alleHaken(an) {
+            document.querySelectorAll('input[name="spalte"]').forEach(function (cb) { cb.checked = an; });
+        }
+    </script>
+{% endblock %}

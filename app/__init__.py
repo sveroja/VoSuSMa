@@ -19,6 +19,8 @@ def create_app():
     from app.routes.noten import bp as noten_bp
     from app.routes.backup import bp as backup_bp
     from app.routes.admin import bp as admin_bp
+    from app.routes.export import bp as export_bp
+    from app.routes.feedback import bp as feedback_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(klassen_bp)
@@ -29,6 +31,8 @@ def create_app():
     app.register_blueprint(noten_bp)
     app.register_blueprint(backup_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(export_bp)
+    app.register_blueprint(feedback_bp)
 
     with app.app_context():
         from app.migrations import schema_aktualisieren

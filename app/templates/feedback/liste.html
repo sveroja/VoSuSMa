@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Feedback – {{ klasse.bezeichnung }} – VoSuSMa{% endblock %}
+{% block content %}
+    <div class="page-header">
+        <h1>Feedback – {{ klasse.bezeichnung }}</h1>
+        <a class="button button--secondary" href="{{ url_for('klassen.liste', klasse_id=klasse.id) }}">← Lernfelder</a>
+    </div>
+
+    {% if feedbacks %}
+        <table>
+            <thead>
+                <tr><th>Datum</th><th>Titel</th><th>Fotos</th><th>Karten</th><th>Notiz</th></tr>
+            </thead>
+            <tbody>
+                {% for fb in feedbacks %}
+                    <tr>
+                        <td>{{ fb.datum.strftime('%d.%m.%Y') }}</td>
+                        <td><a href="{{ url_for('feedback.detail', klasse_id=klasse.id, feedback_id=fb.id) }}">{{ fb.titel }}</a></td>
+                        <td>{{ fb.dateien|length }}</td>
+                        <td>{{ fb.karten|length }}</td>
+                        <td>{{ (fb.notiz or '')|truncate(80) }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="empty-state">Noch kein Feedback für diese Klasse gespeichert.</p>
+    {% endif %}
+
+    <h2>Neues Feedback</h2>
+    <form method="post" enctype="multipart/form-data" class="form card" style="padding:1rem"
+          action="{{ url_for('feedback.neu', klasse_id=klasse.id) }}">
+        <div class="form__field">
+            <label for="titel">Titel</label>
+            <input type="text" id="titel" name="titel" maxlength="150" required placeholder="z.B. Feedback Lernsituation 3">
+        </div>
+        <div class="form__field">
+            <label for="datum">Datum</label>
+            <input type="date" id="datum" name="datum" value="{{ heute }}">
+        </div>
+        <div class="form__field">
+            <label for="notiz">Notiz <small>(optional)</small></label>
+            <textarea id="notiz" name="notiz" rows="3"></textarea>
+        </div>
+        {% include "feedback/_upload_felder.html" %}
+        <div class="form__actions">
+            <button type="submit">Speichern</button>
+        </div>
+    </form>
+{% endblock %}

@@ -150,6 +150,10 @@ class Klasse(db.Model):
         "Gruppe", back_populates="klasse", cascade="all, delete-orphan",
         order_by="Gruppe.name",
     )
+    feedbacks = db.relationship(
+        "Feedback", back_populates="klasse", cascade="all, delete-orphan",
+        order_by="Feedback.datum.desc()",
+    )
 
     @property
     def anzahl_schueler(self):
@@ -443,6 +447,66 @@ class Klassendienst(db.Model):
     __table_args__ = (
         db.UniqueConstraint("klasse_id", "datum", name="uq_klassendienst_klasse_datum"),
     )
+
+
+class Feedback(db.Model):
+    """Feedback einer Klasse (Issue #1): z.B. Foto vom Tafelbild einer
+    Feedbackrunde und/oder die Karten einer oncoo-Kartenabfrage. oncoo wird
+    bewusst NICHT angebunden - die Lehrkraft speichert die Pinnwand im Browser
+    ("Webseite, komplett") und lädt die Datei hier hoch; alles bleibt lokal.
+    Dateien liegen als BLOB in der DB, damit Backup/Sync sie automatisch mitnehmen."""
+    __tablename__ = "feedbacks"
+
+    id = db.Column(db.Integer, primary_key=True)
+    klasse_id = db.Column(db.Integer, db.ForeignKey("klassen.id"), nullable=False)
+    datum = db.Column(db.Date, nullable=False, default=date.today)
+    titel = db.Column(db.String(150), nullable=False)
+    notiz = db.Column(db.Text, nullable=True)
+
+    klasse = db.relationship("Klasse", back_populates="feedbacks")
+    dateien = db.relationship(
+        "FeedbackDatei", back_populates="feedback", cascade="all, delete-orphan",
+        order_by="FeedbackDatei.id",
+    )
+    karten = db.relationship(
+        "FeedbackKarte", back_populates="feedback", cascade="all, delete-orphan",
+        order_by="FeedbackKarte.nr",
+    )
+
+    def __repr__(self):
+        return f"<Feedback {self.titel}>"
+
+
+class FeedbackDatei(db.Model):
+    """Hochgeladenes Bild (Tafelfoto) zu einem Feedback."""
+    __tablename__ = "feedback_dateien"
+
+    id = db.Column(db.Integer, primary_key=True)
+    feedback_id = db.Column(db.Integer, db.ForeignKey("feedbacks.id"), nullable=False)
+    dateiname = db.Column(db.String(255), nullable=False)
+    mimetype = db.Column(db.String(50), nullable=False)
+    groesse = db.Column(db.Integer, nullable=False, default=0)
+    # deferred: die Bytes werden nur beim Ausliefern geladen, nicht in Listen
+    daten = db.deferred(db.Column(db.LargeBinary, nullable=False))
+
+    feedback = db.relationship("Feedback", back_populates="dateien")
+
+
+class FeedbackKarte(db.Model):
+    """Eine Karte aus einer oncoo-Kartenabfrage."""
+    __tablename__ = "feedback_karten"
+
+    id = db.Column(db.Integer, primary_key=True)
+    feedback_id = db.Column(db.Integer, db.ForeignKey("feedbacks.id"), nullable=False)
+    nr = db.Column(db.Integer, nullable=False)
+    text = db.Column(db.Text, nullable=False)
+    # aus der oncoo-Pinnwand: wie oft genannt (Zähler an der Karte) + Kartenfarbe
+    # (CSS-Klasse wie "gelb"/"gruen", siehe oncoo.FARBEN) - Farben nutzen
+    # Lehrkräfte oft als Kategorie (z.B. grün = positiv, rot = Kritik).
+    anzahl = db.Column(db.Integer, nullable=False, default=1)
+    farbe = db.Column(db.String(20), nullable=True)
+
+    feedback = db.relationship("Feedback", back_populates="karten")
 
 
 class DashboardLink(db.Model):

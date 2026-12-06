@@ -43,6 +43,8 @@ def _secret_key() -> str:
 class BaseConfig:
     SECRET_KEY = _secret_key()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Upload-Obergrenze je Anfrage (Tafelfotos vom Handy, mehrere auf einmal)
+    MAX_CONTENT_LENGTH = 64 * 1024 * 1024
 
     # Zielordner fuer DB-Snapshots (idealerweise ein Ordner, den OneDrive/Nextcloud
     # mitsynct). Leer -> Backup-Funktion zeigt nur einen Hinweis, sichert nicht.

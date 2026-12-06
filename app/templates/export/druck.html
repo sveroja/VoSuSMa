@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ titel }} – {{ untertitel }}{% endblock %}
+{% block content_class %}content--wide{% endblock %}
+{% block content %}
+    <style>
+        @page { size: A4 landscape; margin: 12mm; }
+    </style>
+    <div class="table-actions no-print" style="margin-bottom:1.2rem">
+        <button type="button" onclick="window.print()">Drucken / Als PDF speichern</button>
+        <a class="button button--secondary" href="{{ zurueck }}">← Spalten ändern</a>
+    </div>
+
+    <h1 class="druck-titel">{{ titel }}</h1>
+    <p class="druck-untertitel">{{ untertitel }} · Stand {{ stand.strftime('%d.%m.%Y') }}</p>
+
+    {% if zeilen %}
+        <table class="druck-tabelle export-tabelle">
+            <thead>
+                <tr>{% for k in kopf %}<th {% if k.hilfe %}title="{{ k.hilfe }}"{% endif %}>{{ k.titel }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+                {% for zeile in zeilen %}
+                    <tr>{% for c in zeile %}<td class="{{ c.cls }}">{{ c.text }}</td>{% endfor %}</tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="empty-state">Keine aktiven SuS in dieser Klasse.</p>
+    {% endif %}
+    {% if legende %}<p class="druck-legende">{{ legende }}</p>{% endif %}
+{% endblock %}

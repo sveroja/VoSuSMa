@@ -10,22 +10,45 @@
     </div>
     <p class="hinweis">
         Betriebe lassen sich einzelnen SuS zuordnen (SuS-Formular). Die
-        Betriebs-E-Mail erscheint dann in der SuS-Liste.
+        Betriebs-E-Mail erscheint dann in der SuS-Liste. Klick auf die SuS-Zahl
+        zeigt die SuS des Betriebs. Doppelte Betriebe: anhaken und
+        „Zusammenführen“ – die SuS wandern dabei mit.
     </p>
 
+    {% if dubletten %}
+        <div class="card dubletten-hinweis">
+            <strong>Mögliche Dubletten</strong> (gleicher Name ohne Rechtsform/Schreibweise):
+            <ul>
+                {% for gruppe in dubletten %}
+                    <li>
+                        {% for b in gruppe %}{{ b.name }} ({{ b.anzahl_schueler }} SuS){% if not loop.last %} · {% endif %}{% endfor %}
+                        – <a href="{{ url_for('admin.betrieb_zusammenfuehren', ids=gruppe|map(attribute='id')|list) }}">zusammenführen …</a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
     {% if betriebe %}
+        <form method="get" action="{{ url_for('admin.betrieb_zusammenfuehren') }}" id="merge-form">
+            <div class="table-actions" style="margin-bottom:.6rem">
+                <button type="submit" class="button button--secondary" id="merge-knopf" disabled
+                        title="Angehakte Betriebe zu einem zusammenführen">Zusammenführen (<span id="merge-anzahl">0</span>)</button>
+            </div>
+        </form>
         <table>
             <thead>
-                <tr><th>Name</th><th>Ansprechpartner</th><th>E-Mail</th><th>Telefon</th><th>SuS</th><th>Status</th><th>Aktionen</th></tr>
+                <tr><th class="spalte-wahl"></th><th>Name</th><th>Ansprechpartner</th><th>E-Mail</th><th>Telefon</th><th>SuS</th><th>Status</th><th>Aktionen</th></tr>
             </thead>
             <tbody>
                 {% for b in betriebe %}
                     <tr>
+                        <td class="spalte-wahl"><input type="checkbox" form="merge-form" name="ids" value="{{ b.id }}" class="merge-wahl" aria-label="{{ b.name }} zum Zusammenführen auswählen"></td>
                         <td>{{ b.name }}</td>
                         <td>{{ b.ansprechpartner or "–" }}</td>
                         <td>{% if b.email %}<a href="mailto:{{ b.email }}">{{ b.email }}</a>{% else %}–{% endif %}</td>
                         <td>{{ b.telefon or "–" }}</td>
-                        <td>{{ b.anzahl_schueler }}</td>
+                        <td>{% if b.anzahl_schueler %}<a href="{{ url_for('schueler.liste', betrieb_id=b.id, archiv=1) }}" title="SuS dieses Betriebs anzeigen">{{ b.anzahl_schueler }}</a>{% else %}0{% endif %}</td>
                         <td><span class="badge badge--{{ 'aktiv' if b.aktiv else 'inaktiv' }}">{{ 'aktiv' if b.aktiv else 'inaktiv' }}</span></td>
                         <td class="table-actions">
                             <a href="{{ url_for('admin.betrieb_bearbeiten', betrieb_id=b.id) }}">bearbeiten</a>
@@ -35,6 +58,18 @@
                 {% endfor %}
             </tbody>
         </table>
+        <script>
+            (function () {
+                var boxen = document.querySelectorAll(".merge-wahl");
+                function aktualisieren() {
+                    var n = Array.prototype.filter.call(boxen, function (b) { return b.checked; }).length;
+                    document.getElementById("merge-anzahl").textContent = n;
+                    document.getElementById("merge-knopf").disabled = n < 2;
+                }
+                boxen.forEach(function (b) { b.addEventListener("change", aktualisieren); });
+                aktualisieren();
+            })();
+        </script>
     {% else %}
         <p class="empty-state">Noch keine Betriebe angelegt.</p>
     {% endif %}

@@ -3,42 +3,65 @@
 {% block content %}
     <h1>Import-Vorschau – Betriebe</h1>
     <p class="hinweis">
-        {{ anzahl_neu }} neue Betriebe werden angelegt. Bereits vorhandene (gleicher
-        Name) werden übersprungen.
+        {{ anzahl_neu }} neue Betriebe. Bereits vorhandene (gleicher Name) und
+        ähnliche (gleicher Name ohne Rechtsform/Schreibweise, z.B. „Muster GmbH“ ↔
+        „Muster GmbH &amp; Co. KG“) werden erkannt – je Zeile wählst du, was passiert.
+        <strong>Ersetzen</strong> übernimmt Ansprechpartner/E-Mail/Telefon aus der
+        Datei in den vorhandenen Betrieb; die SuS-Zuordnungen bleiben erhalten.
     </p>
 
-    <div class="matrix-wrap">
-        <table class="matrix">
-            <thead>
-                <tr>
-                    <th>Status</th>
-                    <th>Name</th>
-                    <th>Ansprechpartner</th>
-                    <th>E-Mail</th>
-                    <th>Telefon</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for z in zeilen %}
-                    <tr>
-                        <td>
-                            {% if z.status == 'neu' %}<span class="badge badge--aktiv">neu</span>
-                            {% else %}<span class="badge badge--inaktiv">bereits vorhanden</span>{% endif %}
-                        </td>
-                        <td>{{ z.name }}</td>
-                        <td>{{ z.ansprechpartner or '–' }}</td>
-                        <td>{{ z.email or '–' }}</td>
-                        <td>{{ z.telefon or '–' }}</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
     <form method="post" action="{{ url_for('admin.betrieb_import_anlegen') }}" class="form">
+        <div class="matrix-wrap">
+            <table class="matrix">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Name</th>
+                        <th>Ansprechpartner</th>
+                        <th>E-Mail</th>
+                        <th>Telefon</th>
+                        <th>Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for z in zeilen %}
+                        <tr>
+                            <td>
+                                {% if z.status == 'neu' %}<span class="badge badge--aktiv">neu</span>
+                                {% elif z.status == 'vorhanden' %}<span class="badge badge--inaktiv">bereits vorhanden</span>
+                                {% else %}<span class="badge badge--nachschreiben">ähnlich: {{ z.treffer|map(attribute='name')|join(', ') }}</span>{% endif %}
+                            </td>
+                            <td>{{ z.name }}</td>
+                            {% set alt = z.treffer[0] if z.treffer else none %}
+                            {% for feld in ['ansprechpartner', 'email', 'telefon'] %}
+                                <td>
+                                    {{ z[feld] or '–' }}
+                                    {% if alt and z[feld] and alt[feld] != z[feld] %}<br><small class="hinweis">bisher: {{ alt[feld] or '–' }}</small>{% endif %}
+                                </td>
+                            {% endfor %}
+                            <td>
+                                <select name="aktion_{{ loop.index0 }}" aria-label="Aktion für {{ z.name }}">
+                                    {% if z.status == 'neu' %}
+                                        <option value="anlegen" selected>anlegen</option>
+                                        <option value="skip">überspringen</option>
+                                    {% else %}
+                                        <option value="skip" selected>überspringen</option>
+                                        {% for t in z.treffer %}
+                                            <option value="ersetzen:{{ t.id }}">„{{ t.name }}“ ersetzen</option>
+                                        {% endfor %}
+                                        {% if z.status == 'aehnlich' %}<option value="anlegen">trotzdem neu anlegen</option>{% endif %}
+                                    {% endif %}
+                                </select>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
         <textarea name="csv_text" hidden>{{ csv_text }}</textarea>
         <div class="form__actions">
-            <button type="submit" {% if not anzahl_neu %}disabled{% endif %}>{{ anzahl_neu }} Betrieb(e) anlegen</button>
+            <button type="submit">Import ausführen</button>
             <a class="button button--secondary" href="{{ url_for('admin.betrieb_import') }}">Andere Datei</a>
         </div>
     </form>

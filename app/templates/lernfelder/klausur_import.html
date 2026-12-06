@@ -8,10 +8,12 @@
     <p class="subtitle">{{ klasse.bezeichnung }} – {{ lernfeld.label }}</p>
 
     <p class="hinweis">
-        CSV mit Kopfzeile und den Spalten <code>Nachname</code>, <code>Vorname</code>
+        CSV mit Kopfzeile und den Spalten <code>Nachname</code>, (optional) <code>Vorname</code>
         und <code>Punkte</code> (alternativ <code>Note</code> oder <code>Wert</code>).
         Trennzeichen <code>;</code>, <code>,</code> oder Tab. Die Zuordnung erfolgt
-        über den Namen; nicht gefundene SuS werden in der Vorschau markiert.
+        über den <strong>Nachnamen</strong> – abweichende Vornamen (Rufname im LMS) sind egal.
+        Nur wenn ein Nachname in der Klasse mehrfach vorkommt, entscheidet der Vorname;
+        nicht eindeutige Zeilen ordnest du in der Vorschau per Dropdown zu.
     </p>
     <p class="hinweis">
         <strong>Moodle-Test:</strong> Export direkt hochladen. Die Spalte

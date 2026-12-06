@@ -27,8 +27,10 @@
                     <td>
                         {% if z.status == 'ok' %}
                             <span class="badge badge--aktiv">wird übernommen</span>
+                            {% if z.hinweis %}<br><small class="hinweis" title="Zuordnung über den Nachnamen">→ {{ z.hinweis }}</small>{% endif %}
                         {% elif z.nachschreiben_markiert %}
                             <span class="badge badge--nachschreiben">nachschreiben{% if z.fehlt_in_csv %} (nicht in der CSV){% endif %}</span>
+                            {% if z.hinweis and not z.fehlt_in_csv %}<br><small class="hinweis">→ {{ z.hinweis }}</small>{% endif %}
                         {% else %}
                             <span class="badge badge--inaktiv">{{ z.status }}</span>
                         {% endif %}

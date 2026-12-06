@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Betriebe zusammenführen – VoSuSMa{% endblock %}
+{% block content %}
+    <h1>Betriebe zusammenführen</h1>
+    <p class="hinweis">
+        Wähle den Betrieb, der <strong>bestehen bleibt</strong>. Alle SuS der übrigen
+        Betriebe werden an ihn gehängt, leere Kontaktfelder (Ansprechpartner,
+        E-Mail, Telefon) werden aus den anderen ergänzt, danach werden die
+        anderen Einträge gelöscht. Noten und Klassen der SuS bleiben unberührt.
+    </p>
+
+    <form method="post" action="{{ url_for('admin.betrieb_zusammenfuehren') }}">
+        {% for b in betriebe %}<input type="hidden" name="ids" value="{{ b.id }}">{% endfor %}
+        <table>
+            <thead>
+                <tr><th>bleibt</th><th>Name</th><th>Ansprechpartner</th><th>E-Mail</th><th>Telefon</th><th>SuS</th></tr>
+            </thead>
+            <tbody>
+                {% for b in betriebe %}
+                    <tr>
+                        <td><input type="radio" name="ziel_id" value="{{ b.id }}" id="ziel-{{ b.id }}" {% if b.id == vorschlag.id %}checked{% endif %}></td>
+                        <td><label for="ziel-{{ b.id }}">{{ b.name }}</label></td>
+                        <td>{{ b.ansprechpartner or "–" }}</td>
+                        <td>{{ b.email or "–" }}</td>
+                        <td>{{ b.telefon or "–" }}</td>
+                        <td>{{ b.anzahl_schueler }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="form__actions">
+            <button type="submit">{{ betriebe|length }} Betriebe zu einem zusammenführen</button>
+            <a class="button button--secondary" href="{{ url_for('admin.betrieb_liste') }}">Abbrechen</a>
+        </div>
+    </form>
+{% endblock %}

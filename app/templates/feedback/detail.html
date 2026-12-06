@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ fb.titel }} – Feedback {{ klasse.bezeichnung }} – VoSuSMa{% endblock %}
+{% block content %}
+    <div class="page-header">
+        <h1>{{ fb.titel }}</h1>
+        <a class="button button--secondary" href="{{ url_for('feedback.liste', klasse_id=klasse.id) }}">← Feedback {{ klasse.bezeichnung }}</a>
+    </div>
+    <p class="subtitle">{{ klasse.bezeichnung }} · {{ fb.datum.strftime('%d.%m.%Y') }}</p>
+    {% if fb.notiz %}<p class="feedback-notiz">{{ fb.notiz }}</p>{% endif %}
+
+    {% if fb.dateien %}
+        <h2>Fotos</h2>
+        <div class="feedback-fotos">
+            {% for d in fb.dateien %}
+                <figure class="card">
+                    <a href="{{ url_for('feedback.bild', klasse_id=klasse.id, feedback_id=fb.id, datei_id=d.id) }}" target="_blank" rel="noopener">
+                        <img src="{{ url_for('feedback.bild', klasse_id=klasse.id, feedback_id=fb.id, datei_id=d.id) }}" alt="{{ d.dateiname }}" loading="lazy">
+                    </a>
+                    <figcaption>
+                        {{ d.dateiname }} · {{ (d.groesse / 1024 / 1024)|round(1) }} MB
+                        <form method="post" class="inline-form" onsubmit="return confirm('Foto entfernen?');"
+                              action="{{ url_for('feedback.bild_loeschen', klasse_id=klasse.id, feedback_id=fb.id, datei_id=d.id) }}">
+                            <button type="submit" class="action-link">entfernen</button>
+                        </form>
+                    </figcaption>
+                </figure>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if auswertung %}
+        <div class="page-header">
+            <h2>oncoo-Karten ({{ auswertung.anzahl }}{% if auswertung.nennungen != auswertung.anzahl %}, {{ auswertung.nennungen }} Nennungen{% endif %})</h2>
+            <div class="table-actions">
+                <a class="button button--secondary" href="{{ url_for('feedback.karten_csv', klasse_id=klasse.id, feedback_id=fb.id) }}">CSV herunterladen</a>
+                <form method="post" class="inline-form" onsubmit="return confirm('Alle Karten dieses Feedbacks entfernen?');"
+                      action="{{ url_for('feedback.karten_loeschen', klasse_id=klasse.id, feedback_id=fb.id) }}">
+                    <button type="submit" class="action-link">Karten entfernen</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="feedback-auswertung">
+            <div class="card" style="padding:1rem">
+                {% if auswertung.farben|length > 1 %}
+                    <h3>Nennungen je Farbe</h3>
+                    <ul class="wortbalken">
+                        {% for name, key, n in auswertung.farben %}
+                            <li>
+                                <span class="wortbalken__wort">{{ name }}</span>
+                                <span class="wortbalken__balken karte--{{ key or 'ohne' }}" style="width:{{ (n / auswertung.farben[0][2] * 100)|round|int }}%"></span>
+                                <span class="wortbalken__zahl">{{ n }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                <h3>Häufigste Begriffe</h3>
+                {% if auswertung.woerter %}
+                    <ul class="wortbalken">
+                        {% for wort, n in auswertung.woerter %}
+                            <li>
+                                <span class="wortbalken__wort">{{ wort }}</span>
+                                <span class="wortbalken__balken" style="width:{{ (n / auswertung.max_wort * 100)|round|int }}%"></span>
+                                <span class="wortbalken__zahl">{{ n }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="hinweis">Zu wenig Text für eine Auswertung.</p>
+                {% endif %}
+                {% if auswertung.mehrfach %}
+                    <h3>Mehrfach genannt</h3>
+                    <ul>
+                        {% for text, n in auswertung.mehrfach %}<li>{{ text }} <strong>({{ n }}×)</strong></li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+            <div>
+                <div class="karten-filter">
+                    <input type="search" id="karten-suche" placeholder="Karten durchsuchen …" aria-label="Karten durchsuchen">
+                    {% if auswertung.farben|length > 1 %}
+                        <select id="karten-farbe" aria-label="Nach Farbe filtern">
+                            <option value="">alle Farben</option>
+                            {% for name, key, n in auswertung.farben %}<option value="{{ key or '' }}">{{ name }} ({{ n }})</option>{% endfor %}
+                        </select>
+                    {% endif %}
+                </div>
+                <ol class="feedback-karten">
+                    {% for k in fb.karten|sort(attribute='anzahl', reverse=true) %}
+                        <li class="card karte--{{ k.farbe or 'ohne' }}" data-farbe="{{ k.farbe or '' }}">
+                            {{ k.text }}
+                            {% if k.anzahl > 1 %}<span class="karte__anzahl" title="{{ k.anzahl }}× genannt">×{{ k.anzahl }}</span>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </div>
+        <script>
+            (function () {
+                var suche = document.getElementById("karten-suche");
+                var farbe = document.getElementById("karten-farbe");
+                function filtern() {
+                    var q = suche.value.toLowerCase(), f = farbe ? farbe.value : "";
+                    document.querySelectorAll(".feedback-karten li").forEach(function (li) {
+                        li.hidden = (q && li.textContent.toLowerCase().indexOf(q) < 0)
+                            || (f && li.dataset.farbe !== f);
+                    });
+                }
+                suche.addEventListener("input", filtern);
+                if (farbe) farbe.addEventListener("change", filtern);
+            })();
+        </script>
+    {% endif %}
+
+    <details class="card" style="padding:1rem;margin-top:1.5rem">
+        <summary>Bearbeiten / Fotos oder Karten ergänzen</summary>
+        <form method="post" enctype="multipart/form-data" class="form" style="margin-top:1rem"
+              action="{{ url_for('feedback.bearbeiten', klasse_id=klasse.id, feedback_id=fb.id) }}">
+            <div class="form__field">
+                <label for="titel">Titel</label>
+                <input type="text" id="titel" name="titel" maxlength="150" value="{{ fb.titel }}" required>
+            </div>
+            <div class="form__field">
+                <label for="datum">Datum</label>
+                <input type="date" id="datum" name="datum" value="{{ fb.datum.isoformat() }}">
+            </div>
+            <div class="form__field">
+                <label for="notiz">Notiz</label>
+                <textarea id="notiz" name="notiz" rows="3">{{ fb.notiz or '' }}</textarea>
+            </div>
+            {% include "feedback/_upload_felder.html" %}
+            <div class="form__actions">
+                <button type="submit">Speichern</button>
+            </div>
+        </form>
+    </details>
+
+    <form method="post" style="margin-top:2rem" onsubmit="return confirm('Feedback „{{ fb.titel }}“ mit allen Fotos und Karten löschen?');"
+          action="{{ url_for('feedback.loeschen', klasse_id=klasse.id, feedback_id=fb.id) }}">
+        <button type="submit" class="action-link">Feedback löschen</button>
+    </form>
+{% endblock %}

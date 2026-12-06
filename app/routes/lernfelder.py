@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -213,20 +214,29 @@ def bearbeiten(klasse_id, lernfeld_id):
     return redirect(url_for("klassen.liste", klasse_id=klasse.id))
 
 
-@bp.route("/<int:lernfeld_id>/loeschen", methods=["POST"])
+@bp.route("/<int:lernfeld_id>/loeschen", methods=["GET", "POST"])
 def loeschen(klasse_id, lernfeld_id):
     lernfeld = _lernfeld_der_klasse(klasse_id, lernfeld_id)
     label = lernfeld.label
+    if request.method != "POST":
+        anzahl = Notenereintrag.query.filter_by(lernfeld_id=lernfeld.id).count()
+        return render_template(
+            "lernfelder/loeschen.html", klasse=lernfeld.klasse, lernfeld=lernfeld,
+            warnung=f"Das Lernfeld '{label}' wird mit allen {anzahl} Noteneinträgen und "
+                    f"den Zeugnis-Spalten gelöscht. Das lässt sich nicht rückgängig machen.",
+        )
+    if request.form.get("bestaetigung", "").strip() != lernfeld.name:
+        flash("Bestätigung stimmte nicht – nichts gelöscht.", "error")
+        return redirect(url_for("klassen.liste", klasse_id=klasse_id))
     db.session.delete(lernfeld)  # Gewichtungen + Noteneinträge hängen per Cascade dran
     db.session.commit()
     flash(f"Lernfeld '{label}' wurde mit allen Noteneinträgen gelöscht.", "success")
     return redirect(url_for("klassen.liste", klasse_id=klasse_id))
 
 
-@bp.route("/<int:lernfeld_id>/uebersicht")
-def uebersicht(klasse_id, lernfeld_id):
-    klasse = Klasse.query.get_or_404(klasse_id)
-    lernfeld = _lernfeld_der_klasse(klasse_id, lernfeld_id)
+def _uebersicht_daten(klasse, lernfeld):
+    """Spalten + Zeilen der Klassen-Notenübersicht eines Lernfelds - gemeinsam
+    genutzt von der Übersicht und dem Export. -> (schueler_liste, spalten, zeilen)"""
     schueler_liste = _aktive_schueler(klasse)
 
     eintraege = Notenereintrag.query.filter_by(lernfeld_id=lernfeld.id).all()
@@ -309,6 +319,14 @@ def uebersicht(klasse_id, lernfeld_id):
             "gesamt": gesamtnote(lernfeld, je_kategorie),
             "zeugnis": _zeugnis_felder(zeugnis.get(schueler.id)),
         })
+    return schueler_liste, spalten, zeilen
+
+
+@bp.route("/<int:lernfeld_id>/uebersicht")
+def uebersicht(klasse_id, lernfeld_id):
+    klasse = Klasse.query.get_or_404(klasse_id)
+    lernfeld = _lernfeld_der_klasse(klasse_id, lernfeld_id)
+    schueler_liste, spalten, zeilen = _uebersicht_daten(klasse, lernfeld)
 
     kategorien_nach_gewicht = sorted(lernfeld.gewichtungen, key=lambda g: -g.gewicht)
     return render_template(
@@ -570,6 +588,44 @@ def kategorie_speichern(klasse_id, lernfeld_id, kategorie_id):
     return zurueck
 
 
+def _name_teile(name):
+    return {t for t in re.split(r"[\s\-]+", name.casefold()) if t}
+
+
+def _sus_finder(aktive):
+    """Zuordnung CSV-Zeile -> SuS der Klasse, primaer ueber den NACHNAMEN (Issue #4:
+    im LMS stehen oft andere Vornamen/Rufnamen). Reihenfolge:
+    1. Nachname eindeutig in der Klasse -> Treffer (Vorname egal)
+    2. Nachname mehrfach -> Vorname entscheidet, sonst manuelle Zuordnung
+    3. Doppelnamen ("Müller-Schmidt" vs. "Müller"): eindeutiger Teil-Treffer
+    -> Funktion (nachname, vorname) -> (schueler | None, hinweis | None)."""
+    je_nachname = {}
+    for s in aktive:
+        je_nachname.setdefault(s.nachname.strip().casefold(), []).append(s)
+
+    def finde(nachname, vorname):
+        nn, vn = nachname.strip().casefold(), (vorname or "").strip().casefold()
+        kandidaten = je_nachname.get(nn, [])
+        if len(kandidaten) > 1:
+            passend = [s for s in kandidaten if s.vorname.strip().casefold() == vn]
+            if len(passend) == 1:
+                return passend[0], None
+            return None, f"Nachname {len(kandidaten)}× in der Klasse – bitte zuordnen"
+        if not kandidaten:
+            teile = _name_teile(nachname)
+            kandidaten = [s for s in aktive if teile and teile & _name_teile(s.nachname)]
+            if len(kandidaten) != 1:
+                return None, None
+            s = kandidaten[0]
+            return s, f"Teil-Treffer Nachname: {s.nachname}, {s.vorname}"
+        s = kandidaten[0]
+        if vn and s.vorname.strip().casefold() != vn:
+            return s, f"Vorname abweichend (VoSuSMa: {s.vorname})"
+        return s, None
+
+    return finde
+
+
 def _wert_pruefen(rohwert, ist_punkte):
     """rohwert (dt. Komma erlaubt) -> float | Fehlertext. Bei Note via parse_note,
     bei Punkten als float >= 0."""
@@ -653,7 +709,7 @@ def klausur_import(klasse_id, lernfeld_id):
             return _render_form(), 400
 
     aktive = _aktive_schueler(klasse)
-    nach_name = {(s.nachname.lower(), s.vorname.lower()): s for s in aktive}
+    finde_sus = _sus_finder(aktive)
 
     def _rang(zeile):
         """Besserer Versuch gewinnt: mehr Punkte bzw. kleinere Note; Ergebnis schlägt "-"."""
@@ -667,7 +723,7 @@ def klausur_import(klasse_id, lernfeld_id):
         if z["fehler"]:
             z["status"] = "fehler: " + ", ".join(z["fehler"])
             continue
-        s = nach_name.get((z["nachname"].lower(), z["vorname"].lower()))
+        s, z["hinweis"] = finde_sus(z["nachname"], z["vorname"])
         if s is None:
             # manuelle Zuordnung per Dropdown in der Vorschau (z.B. anderer Name in Moodle)
             if z["nachschreiben"]:
@@ -678,7 +734,8 @@ def klausur_import(klasse_id, lernfeld_id):
                     z["status"] = f"kein SuS-Treffer, ungültig ({wfehler})"
                     continue
                 z["wert_tsv"] = z["wert"]
-            z["status"] = "kein SuS-Treffer in der Klasse"
+            z["status"] = z["hinweis"] or "kein SuS-Treffer in der Klasse"
+            z["hinweis"] = None
             z["zuordnen"] = True
             continue
         z["schueler"] = s
